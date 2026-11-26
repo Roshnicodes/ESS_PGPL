@@ -128,8 +128,15 @@ class ClaimCalculationTest < ActiveSupport::TestCase
   test "project / funder names are stripped from descriptions" do
     @claim.general_description = "Meeting for Tata Trust and NABARD MP villages by PGPL team at Kasaravad"
     @claim.save!
-    assert_equal "Meeting for and villages by team at Kasaravad", @claim.general_description
+    assert_equal "Meeting for and villages by PGPL team at Kasaravad", @claim.general_description   # PGPL itself is allowed
     assert @claim.blocked_words_removed?
+  end
+
+  test "the company name PGPL alone is not a prohibited word" do
+    @claim.general_description = "PGPL field review at Kasaravad"
+    @claim.save!
+    assert_equal "PGPL field review at Kasaravad", @claim.general_description
+    assert_not @claim.blocked_words_removed?
   end
 
   test "lodging days and amount as typed; DA keeps the city master rate" do

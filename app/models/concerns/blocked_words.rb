@@ -1,9 +1,10 @@
 # Live ESS strips funder / project names from free-text descriptions ("A prohibited word has been
-# found and removed") – project coding is PD Finance's job. Blocked list = active Project names + "PGPL".
+# found and removed") – project coding is PD Finance's job. Blocked list = active Project names
+# (+ EXTRA). "PGPL" itself is allowed – employees write the company name in descriptions.
 module BlockedWords
   extend ActiveSupport::Concern
 
-  EXTRA = %w[PGPL].freeze
+  EXTRA = %w[].freeze
 
   class_methods do
     def strip_blocked_words_from(*attrs)
