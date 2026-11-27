@@ -12,6 +12,9 @@ module ClaimsHelper
   # so opening an old tour / claim never silently changes its mode.
   def modes_with_current(modes, current) = current && !modes.include?(current) ? modes + [ current ] : modes
 
+  # DA rate per city for the employee whose claim this is (special DA rate where one fits, else the city's rate)
+  def claim_da_rates = @claim_da_rates ||= DaRateRule.rates_for(@tour&.user, claim_cities)
+
   def nd(date)  = tag.span(d(date), class: "whitespace-nowrap")
   def ndt(time) = tag.span(dt(time), class: "whitespace-nowrap")
 
