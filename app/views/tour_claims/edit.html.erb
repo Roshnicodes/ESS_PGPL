@@ -9,6 +9,20 @@
   <% end %>
 <% end %>
 <%= error_box(@claim) %>
+<% switch_period = @period || (LocalMileagePeriod.new(@tour.user, month: @tour.claim_month) if local && @tour.user_id == current_user.id) %>
+<% if local && switch_period && switch_period.open_months.size > 1 && @tour.user_id == current_user.id %>
+  <%# PD HR re-opened past months: the employee picks which month this local claim is for %>
+  <div class="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900 fade-up">
+    <%= icon(:calendar, "h-5 w-5 shrink-0 opacity-70") %>
+    <span class="mr-1">Claim for month:</span>
+    <% current_month = @tour.claim_month || switch_period.month %>
+    <% switch_period.open_months.each do |m| %>
+      <% claimed = current_user.tours.type_local.live.exists?(claim_month: m) %>
+      <%= link_to new_local_mileage_path(month: m.strftime("%Y-%m")), class: (m == current_month ? "btn-primary btn-xs" : "btn-light btn-xs") do %><%= m.strftime("%b-%Y") %><%= " ✓" if claimed %><% end %>
+    <% end %>
+    <% if (till = LocalMileagePeriod.reopened_till) %><span class="text-xs text-amber-800">Late months open till <b><%= d(till) %></b></span><% end %>
+  </div>
+<% end %>
 <% if local && (send_by = @claim.local_send_by) %>
   <div class="mb-5 flex gap-3 rounded-2xl border px-4 py-3 text-sm backdrop-blur fade-up <%= @claim.local_month_closed? ? "border-rose-200 bg-rose-50/80 text-rose-900" : "border-brand-100 bg-brand-50/80 text-brand-900" %>">
     <%= icon(@claim.local_month_closed? ? :warning : :calendar, "h-5 w-5 shrink-0 opacity-70") %>

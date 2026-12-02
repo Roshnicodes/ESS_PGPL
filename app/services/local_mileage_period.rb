@@ -10,20 +10,60 @@
 # The same day closes the month for good: a claim of month M must reach L1 on or
 # before day C of the next month. An October claim saved but never sent is therefore
 # dead from 06-Nov (C = 5) – the employee is told so instead of silently failing.
+#
+# Late months: PD HR may re-open past months for everyone till a date (Masters → Local Claim Cutoff Day,
+# AppSetting LOCAL_OPEN_MONTHS = "2026-10,2026-11", LOCAL_OPEN_UNTIL = "2026-12-15"). Till then those
+# months can be filled and sent as well, and the employee picks the month on the form.
 class LocalMileagePeriod
+  OPEN_MONTHS_KEY = "LOCAL_OPEN_MONTHS".freeze
+  OPEN_UNTIL_KEY  = "LOCAL_OPEN_UNTIL".freeze
+
   attr_reader :user, :today
 
-  def initialize(user, today: Date.current)
+  # month: a month the employee picked ("2026-10" / a Date) – used only if it is one of the open months
+  def initialize(user, today: Date.current, month: nil)
     @user  = user
     @today = today
+    @requested = self.class.parse_month(month)
   end
+
+  def self.parse_month(value)
+    return value.to_date.beginning_of_month if value.respond_to?(:to_date) && !value.is_a?(String)
+    Date.strptime(value.to_s, "%Y-%m") if value.present?
+  rescue ArgumentError, Date::Error
+    nil
+  end
+
+  # Months PD HR re-opened (only while the "open till" date has not passed)
+  def self.reopened_months(today = Date.current)
+    till = (Date.parse(AppSetting.get(OPEN_UNTIL_KEY).to_s) rescue nil)
+    return [] if till.nil? || today > till
+    AppSetting.get(OPEN_MONTHS_KEY).to_s.split(",").filter_map { |m| parse_month(m.strip) }.uniq.sort
+  end
+
+  def self.reopened_till
+    Date.parse(AppSetting.get(OPEN_UNTIL_KEY).to_s)
+  rescue ArgumentError, TypeError, Date::Error
+    nil
+  end
+
+  def reopened_months = @reopened_months ||= self.class.reopened_months(today)
+
+  # every month the employee may claim today: the normal one + re-opened ones (newest first)
+  def open_months = ([ default_month ] + reopened_months).uniq.sort.reverse
 
   def cutoff_day
     @cutoff_day ||= ClaimCutoffRule.cutoff_day_for(user)
   end
 
-  def month
+  # the month from the cutoff rule
+  def default_month
     today.day > cutoff_day ? today.beginning_of_month : today.prev_month.beginning_of_month
+  end
+
+  # the month being claimed: the one picked (if open) or the normal one
+  def month
+    @requested && open_months.include?(@requested) ? @requested : default_month
   end
 
   def from_date = month
@@ -37,8 +77,17 @@ class LocalMileagePeriod
     nxt + [ cutoff_day, nxt.end_of_month.day ].min - 1
   end
 
-  # True once that month can no longer be sent.
-  def closed?(claim_month) = today > deadline_for(claim_month)
+  # True once that month can no longer be sent (a month PD HR re-opened stays open till its date).
+  def closed?(claim_month)
+    return false if reopened_months.include?(claim_month.to_date.beginning_of_month)
+    today > deadline_for(claim_month)
+  end
+
+  # Last date to send: the normal deadline, or the re-open date when that is later
+  def send_by(claim_month)
+    normal = deadline_for(claim_month)
+    reopened_months.include?(claim_month.to_date.beginning_of_month) ? [ normal, self.class.reopened_till ].compact.max : normal
+  end
 
   # Message shown on the form and returned as a validation error.
   def closed_message(claim_month)

@@ -8,6 +8,20 @@ class Masters::ClaimCutoffRulesController < ApplicationController
     @logs      = ActivityLog.where(trackable_type: "ClaimCutoffRule").includes(:actor, :trackable).recent.limit(20)
   end
 
+  # Re-open past months for Local Mileage (for everyone) till a date; untick all / clear the date to close them.
+  def reopen
+    months = Array(params[:months]).filter_map { |m| LocalMileagePeriod.parse_month(m) }.uniq.sort
+    till = (Date.parse(params[:open_until].to_s) rescue nil)
+    if months.any? && (till.nil? || till < Date.current)
+      return redirect_to(masters_claim_cutoff_rules_path, alert: "Give an 'open till' date from today onwards.")
+    end
+    AppSetting.set!(LocalMileagePeriod::OPEN_MONTHS_KEY, months.map { _1.strftime("%Y-%m") }.join(","), by: current_user)
+    AppSetting.set!(LocalMileagePeriod::OPEN_UNTIL_KEY, (months.any? ? till.iso8601 : nil), by: current_user)
+    current_user.log_activity!(:local_months_reopened, details: { months: months.map { _1.strftime("%b-%Y") }, till: till&.iso8601 })
+    redirect_to masters_claim_cutoff_rules_path,
+      notice: months.any? ? "Local mileage open for #{months.map { _1.strftime('%b-%Y') }.join(', ')} till #{till.strftime('%d/%m/%Y')}." : "Late months closed."
+  end
+
   def new
     @claim_cutoff_rule.cutoff_day = ClaimCutoffRule.global&.cutoff_day || ClaimCutoffRule::DEFAULT_DAY
   end

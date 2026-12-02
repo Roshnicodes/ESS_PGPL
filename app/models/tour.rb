@@ -42,6 +42,7 @@ class Tour < ApplicationRecord
   # "On tour today" page: every sent outstation plan covering the day – approved or still waiting for approval
   scope :planned_on, ->(day) { type_tour.where(status: %w[submitted l1_approved l2_approved approved]).where("from_date <= :d AND to_date >= :d", d: day) }
 
+  attr_accessor :local_month   # Local Mileage: month picked on the form when PD HR re-opened past months
   attr_accessor :send_now   # "Save & Send for Approval" vs plain "Save"
 
   validates :from_date, :to_date, presence: true
@@ -391,7 +392,7 @@ class Tour < ApplicationRecord
     end
     assign_approvers if user && type_tour?
     if type_local? && user
-      period = LocalMileagePeriod.new(user)
+      period = LocalMileagePeriod.new(user, month: local_month)
       self.claim_month = period.month
       self.from_date   = period.from_date
       self.to_date     = period.to_date

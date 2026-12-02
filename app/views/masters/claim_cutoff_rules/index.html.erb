@@ -4,6 +4,29 @@
   <%= render "shared/activity_button", id: "cutoff-history", title: "Change history", sections: [["Changes", @logs]] %>
 <% end %>
 <% day = @global&.cutoff_day || ClaimCutoffRule::DEFAULT_DAY %>
+<%# PD HR: re-open past months for late local mileage claims (everyone, till a date) %>
+<% now_month = LocalMileagePeriod.new(current_user).default_month %>
+<% open_now = LocalMileagePeriod.reopened_months %>
+<% saved = AppSetting.get(LocalMileagePeriod::OPEN_MONTHS_KEY).to_s.split(",").filter_map { |m| LocalMileagePeriod.parse_month(m.strip) } %>
+<% till = LocalMileagePeriod.reopened_till %>
+<div class="card mb-5 overflow-hidden fade-up">
+  <div class="card-head"><span class="card-title"><span class="icon-chip bg-amber-50 text-amber-600"><%= icon(:calendar) %></span>Open past months (late local mileage)</span>
+    <% if open_now.any? %><span class="badge bg-amber-50 text-amber-800 ring-amber-300/60">Open now: <%= open_now.map { _1.strftime("%b-%Y") }.join(", ") %> · till <%= d(till) %></span><% end %></div>
+  <%= form_with url: reopen_masters_claim_cutoff_rules_path, method: :patch, class: "card-body flex flex-wrap items-end gap-4" do %>
+    <div>
+      <div class="lbl">Months to open for everyone</div>
+      <div class="flex flex-wrap gap-3">
+        <% (1..6).map { |i| now_month.prev_month(i) }.each do |m| %>
+          <label class="flex items-center gap-1.5 text-sm"><%= check_box_tag "months[]", m.strftime("%Y-%m"), saved.include?(m) && open_now.any?, class: "check", id: "month_#{m.strftime('%Y_%m')}" %><%= m.strftime("%b-%Y") %></label>
+        <% end %>
+      </div>
+    </div>
+    <div class="w-44"><%= label_tag :open_until, "Open till", class: "lbl" %><%= date_field_tag :open_until, (till if open_now.any?), min: Date.current, class: "inp" %></div>
+    <%= button_tag class: "btn-primary" do %><%= icon(:check) %> Save<% end %>
+    <p class="w-full text-xs text-slate-500">Till that date employees can also fill and send Local Mileage for the ticked months (they pick the month on the form).
+      <b><%= now_month.strftime("%b-%Y") %></b> follows the normal cutoff day. Untick all and Save to close them again.</p>
+  <% end %>
+</div>
 <div class="grid gap-5 lg:grid-cols-3">
   <div class="card overflow-hidden fade-up">
     <div class="bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white">

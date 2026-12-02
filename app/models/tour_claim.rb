@@ -183,7 +183,7 @@ class TourClaim < ApplicationRecord
   end
 
   # Last date this local claim may be sent for approval.
-  def local_send_by = (local_period.deadline_for(local_claim_month) if type_local? && local_claim_month && local_period)
+  def local_send_by = (local_period.send_by(local_claim_month) if type_local? && local_claim_month && local_period)
 
   def local_month_closed_message = local_period&.closed_message(local_claim_month)
 
